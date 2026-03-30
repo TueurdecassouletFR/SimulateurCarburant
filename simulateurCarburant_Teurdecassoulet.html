@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulateur Coût Carburant & Viabilité Budgétaire</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500&family=Syne:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#1C1B17; --section:#27251F; --border:#3F3C34;
+  --text:#F0EDE4; --text2:#A09A8C; --text3:#6B6659;
+  --accent:#C0392B; --green:#1ED760; --yellow:#F1C40F; --red:#E744C3;
+  --table-header:#111; --table-row-even:#2F2C26; --table-row-odd:#27251F;
+}
+body{
+  margin:0; font-family:'Syne',sans-serif; background:var(--bg); color:var(--text); line-height:1.5;
+}
+body.light{
+  --bg:#F5F5F5; --section:#FFFFFF; --border:#DDD; --text:#111; --text2:#555; --text3:#777;
+  --table-header:#F1F1F1; --table-row-even:#F8F8F8; --table-row-odd:#FFFFFF;
+}
+.header{
+  background:#111; padding:16px 20px; display:flex; justify-content:space-between; align-items:center;
+  border-bottom:2px solid var(--accent); position:sticky; top:0; z-index:100;
+}
+body.light .header{ background:#FFF; border-bottom:2px solid #C0392B; }
+.section{
+  background:var(--section); margin:16px; padding:20px; border-radius:12px;
+  border:1px solid var(--border); box-shadow:0 4px 12px rgba(0,0,0,0.2);
+}
+body.light .section{ box-shadow:0 4px 12px rgba(0,0,0,0.08); }
+.section-titre{
+  font-size:15px; font-weight:600; margin-bottom:12px; color:var(--accent);
+  text-transform:uppercase; letter-spacing:0.5px;
+}
+.inline-group{
+  display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start;
+}
+.inline-group > div{ flex:1; min-width:280px; }
+.param_tableau { justify-content: flex-start !important; }
+.param_tableau > div { flex: none; margin-right: 25px; }
+
+input, select{
+  margin:4px 0; padding:10px 12px; border-radius:8px; border:1px solid var(--border);
+  background:#111; color:var(--text); font-family:'DM Mono', monospace; font-size:15px;
+}
+body.light input, body.light select{ background:#FFF; color:#111; }
+.carte{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.carte label{ min-width:130px; font-size:14px; }
+.unit{ font-size:13px; color:var(--text2); margin-left:4px; }
+.color-picker{ width:48px; height:36px; border:2px solid var(--border); border-radius:8px; cursor:pointer; padding:2px; }
+.cpanel{ margin-bottom:24px; border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+.cp-title{
+  background:#1A1814; padding:14px 16px; font-weight:600; cursor:pointer;
+  display:flex; justify-content:space-between; align-items:center; user-select:none;
+}
+body.light .cp-title{ background:#F1F1F1; }
+.cp-content{ padding:16px; }
+table{
+  width:100%; border-collapse:collapse; font-size:13.5px; font-family:'DM Mono', monospace;
+  background:var(--section); border:1px solid var(--border); border-radius:10px; overflow:hidden;
+}
+thead th{
+  position:sticky; top:0; background:var(--table-header); z-index:10; padding:12px 8px;
+  font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.3px;
+  border-bottom:2px solid var(--accent); color:var(--text);
+}
+tbody tr{ border-bottom:1px solid var(--border); }
+tbody tr:nth-child(even){ background:var(--table-row-even); }
+tbody tr:hover{ background:rgba(192,57,43,0.15); }
+td, th{ padding:10px 8px; text-align:center; vertical-align:middle; }
+.variation{ font-weight:600; text-align:left; padding-left:16px; }
+.vs-actuel{ font-weight:600; color:var(--accent); }
+.rest-mensuel{ font-weight:700; font-size:15px; }
+.btn{
+  padding:10px 16px; border:1px solid var(--border); border-radius:8px; background:none;
+  color:var(--text); cursor:pointer; font-weight:500; transition:all 0.2s;
+}
+.btn:hover{ background:var(--accent); color:white; border-color:var(--accent); }
+</style>
+</head>
+
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <h1>Simulateur Coût Carburant & Viabilité Budgétaire</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <button class="btn" id="btn-voiture" onclick="toggleVoiture()">Voitures Normal</button>
+    <button class="btn" id="btn-recharge" onclick="toggleRechargeVoiture()">Recharge Maison</button>
+    <button class="btn" onclick="toggleDark()">🌙 Dark Mode</button>
+  </div>
+</div>
+
+<!-- PARAMETRES FOYER -->
+<div class="section">
+  <div class="cp-title section-titre">Paramètres du Foyer</div>  
+  <div class="inline-group">	
+    <div class="cpanel" id="panel-revenus" style="flex:1;">
+      <div class="cp-title" onclick="togglePanel(this)"><span>Revenus du ménage</span><button class="btn" onclick="event.stopImmediatePropagation();addSal()">+ Ajouter Salaire</button></div>
+      <div class="cp-content">
+        <div id="sal-list"></div>
+        <div id="sal-total" style="font-size:13px;color:var(--text3);font-family:'DM Mono',monospace;margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div class="cpanel" id="panel-vehicules" style="flex:1;">
+      <div class="cp-title" onclick="togglePanel(this)"><span>Véhicules du foyer</span><button class="btn" onclick="event.stopImmediatePropagation();addVeh()">+ Ajouter Véhicule</button></div>
+      <div class="cp-content">
+        <div id="veh-list"></div>
+      </div>
+    </div>
+
+    <div class="cpanel" id="panel-charges" style="flex:1;">
+      <div class="cp-title" onclick="togglePanel(this)"><span>Charges fixes mensuelles</span></div>
+      <div class="cp-content">
+        <div class="carte"><label>Loyer</label><input type="number" id="c_Loyer" value="550" step="10" oninput="calc()"><span class="unit">€</span></div>
+        <div class="carte"><label>Alimentation</label><input type="number" id="c_nourriture" value="301" step="10" oninput="calc()"><span class="unit">€</span></div>
+        <div class="carte"><label>Eau / Élec / Gaz </label><input type="number" id="c_charge" value="120" step="10" oninput="calc()"><span class="unit">€</span></div>
+        <div class="carte"><label>Internet / Mobiles</label><input type="number" id="c_internet" value="120" step="10" oninput="calc()"><span class="unit">€</span></div>
+        <div class="carte"><label>Assurances</label><input type="number" id="c_assurance" value="60" step="10" oninput="calc()"><span class="unit">€</span></div>	  
+        <div class="carte"><label>Autres dépenses</label><input type="number" id="c_autre" value="80" step="10" oninput="calc()"><span class="unit">€</span></div>      
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRIX -->
+<div class="inline-group"> 
+	<!-- Carburants -->
+  <div class="section" id="section-carburant">
+    <div class="cp-title section-titre" style="font-size:14px;"><span>Prix de vos carburants locaux</span><button class="btn" onclick="actualiserPrix()">Actualisation</button></div>		
+    <div style="font-size:12px;color:var(--text2);margin-top:8px;">Source : https://www.prix-carburants.gouv.fr/</div>
+    <br>		
+    <div class="carte">
+      Code postal : <input type="number" id="cp" value="60200" oninput="carburantGouv(this.value)" style="width:100px;">
+      
+    </div>
+    <br>
+    <div id="prix-list"></div>
+  </div>		
+	<!-- Rechargement Maison -->
+  <div class="section" id="section-elec-maison"> 
+    <div class="cp-title section-titre" style="font-size:14px;"><span>Rechargement Maison</span><button class="btn" onclick="actualiserPrix()">Actualisation</button></div>
+    <div style="font-size:12px;color:var(--text2);margin-top:8px;">Source : open-dpe.fr API</div>
+    <br>
+    <div class="carte"><label>Tarification</label><select id="option_elec" onchange="electriciteGouv()">
+      <option value="EDF_bleu">EDF_bleu</option>
+      <option value="EDF_vert-auto">EDF_vert-auto</option>
+      <option value="EDF_vert-regional">EDF_vert-regional</option>
+      <option value="EDF_vert-weekend">EDF_vert-weekend</option>
+      <option value="EDF_vert">EDF_vert</option>
+      <option value="EDF_zen-fixe">EDF_zen-fixe</option>
+      <option value="EDF_zen-weekend-plus">EDF_zen-weekend-plus</option>
+      <option value="EDF_zen-weekend">EDF_zen-weekend</option>
+    </select></div>
+    <div class="carte"><label>Type</label><select id="type_elec" onchange="electriciteGouv()">
+      <option value="Base">Base</option>
+      <option value="Tempo">Tempo</option>
+    </select></div>
+    <div class="carte"><label>Abonnement</label><select id="abonement_elec" onchange="electriciteGouv()">
+      <option value="3">3</option><option value="6">6</option><option value="9">9</option>
+      <option value="12">12</option><option value="15">15</option><option value="18">18</option>
+      <option value="24">24</option><option value="30">30</option><option value="36">36</option>
+    </select></div>    
+    <br>
+    <div class="carte"><label>Debut Tarification</label><div id="date_elec"></div></div>	  
+    <div class="carte" id="tarif_type_elec"></div>
+    <br>
+    <div class="cp-content"><div id="tarif_elec_list"></div></div>
+  </div> 
+	<!-- Rechargement Extérieures -->
+  <div class="section" id="section-elec-ext"> 
+    <div class="cp-title section-titre" style="font-size:14px;"><span>Rechargement Extérieures</span><button class="btn" onclick="rechargeGouv(document.getElementById('cp_recharge').value)">Actualisation</button></div>
+    <div style="font-size:12px;color:var(--text2);margin-top:8px;">Source : https://data.smartidf.services/explore/dataset/osm-france-charging-station/api/</div>
+    <br>
+    <div class="carte">
+      Code postal : <input type="number" id="cp_recharge" value="60200" oninput="rechargeGouv(this.value)" style="width:100px;">      
+    </div>
+    <br>
+    <div id="recharge-chere"><label>Station la - chere</label></div>
+    <br>
+    <div class="cp-content"><div id="stations-list"></div></div>
+  </div> 
+</div>
+
+<!-- TABLEAU -->
+<div class="section">
+  <div class="cp-title section-titre" style="font-size:14px;">Tableau de viabilité</div>		
+  
+  <!-- Paramètres du tableau positionnés à gauche -->
+  <div class="inline-group param_tableau">
+    <div><h3>Paramètres :</h3></div>
+    <div>Variation min <input id="min" value="-50" style="width:70px"> %</div>
+    <div>Variation max <input id="max" value="50" style="width:70px"> %</div>
+    <div>Pas <input id="step" value="10" style="width:70px"> %</div>
+  </div>
+  <br>
+  
+  <div id="carteFoyer"></div>
+  <br>	
+  
+  <table id="montableau"></table>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div>Créé par <strong>Tueurdecassoulet</strong></div><br>
+  <div class="inline-group">
+    <div class="section"><h3>Compte Principal</h3><a href="https://x.com/Tueur2cassoulet" target="_blank"><button class="btn">𝕏 Tueurdecassoulet</button></a></div>
+    <div class="section"><h3>Compte Secondaire</h3><a href="https://x.com/CensureMoi" target="_blank"><button class="btn">𝕏 CensureMoi</button></a></div>
+  </div>  
+</footer>
+
+<script>
+// ================== MODES ==================
+let modeVoitureMulti = false;
+let modeRechargeExterne = false;
+
+function toggleVoiture(){
+  modeVoitureMulti = !modeVoitureMulti;
+  document.getElementById('btn-voiture').textContent = modeVoitureMulti ? 'Voitures Multi Types' : 'Voitures Normal';
+  majVisibiliteTout();
+}
+
+function toggleRechargeVoiture(){
+  modeRechargeExterne = !modeRechargeExterne;
+  document.getElementById('btn-recharge').textContent = modeRechargeExterne ? 'Recharge Mixte' : 'Recharge Maison';
+  majVisibiliteTout();
+}
+
+function majVisibiliteTout(){
+  document.getElementById('btn-recharge').style.display = modeVoitureMulti ? '' : 'none';
+  document.getElementById('section-elec-maison').style.display = modeVoitureMulti ? '' : 'none';
+  document.getElementById('section-elec-ext').style.display = (modeVoitureMulti && modeRechargeExterne) ? '' : 'none';
+  majVisibiliteCarburant();
+}
+
+function hasCarburantSimpleOuHybride(){
+  return vehicles.some(v => ['diesel','sp95','sp98','e85','gpl','hybrid_Essence','hybrid_Diesel'].includes(v.type));
+}
+
+function majVisibiliteCarburant(){
+  document.getElementById('section-carburant').style.display = hasCarburantSimpleOuHybride() ? '' : 'none';
+}
+
+// ================== VEHICULES ==================
+let vehicles = [
+  {id:1, name:"Voiture 1", type:"diesel", consW:90, consKwh:0, hybFuel:'sp95', color:"#4299E1"}
+];
+let nextVid = 2;
+
+function renderVeh(){
+  const container = document.getElementById('veh-list');
+  container.innerHTML = '';
+
+  vehicles.forEach(veh => {
+    const isHybridType = ['gpl', 'hybrid_Essence', 'hybrid_Diesel'].includes(veh.type);
+
+    const div = document.createElement('div');
+    div.style.marginBottom = '14px';
+    div.style.padding = '12px';
+    div.style.border = '1px solid var(--border)';
+    div.style.borderRadius = '8px';
+
+    div.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <input type="color" value="${veh.color}" class="color-picker" onchange="updateVehColor(${veh.id}, this.value)">
+          <input type="text" value="${veh.name}" 
+                 style="background:transparent;border:1px solid var(--border);color:var(--text);font-weight:600;padding:6px 10px;border-radius:6px;width:200px;"
+                 onchange="updateVehName(${veh.id}, this.value)">
+        </div>
+        <button class="btn" style="padding:4px 10px;font-size:12px;" onclick="rmVeh(${veh.id})">×</button>
+      </div>
+
+      <div class="carte">
+        <label>Type</label>
+        <select onchange="updateVehType(${veh.id}, this.value)">
+          <optgroup label="Carburant Normal">
+            <option value="diesel" ${veh.type==='diesel'?'selected':''}>Diesel</option>
+            <option value="sp95" ${veh.type==='sp95'?'selected':''}>SP95/E10</option>
+            <option value="sp98" ${veh.type==='sp98'?'selected':''}>SP98</option>
+            <option value="e85" ${veh.type==='e85'?'selected':''}>E85</option>
+          </optgroup>
+          <optgroup label="Hybride GPL / Essence">
+            <option value="gpl" ${veh.type==='gpl'?'selected':''}>GPL</option>
+          </optgroup>
+          <optgroup label="Hybrides Rechargeables">
+            <option value="hybrid_Essence" ${veh.type==='hybrid_Essence'?'selected':''}>Hybride Essence</option>
+            <option value="hybrid_Diesel" ${veh.type==='hybrid_Diesel'?'selected':''}>Hybride Diesel</option>
+          </optgroup>			
+          <optgroup label="Full Électrique">
+            <option value="electric" ${veh.type==='electric'?'selected':''}>Électrique</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div id="carte_carburant_${veh.id}">
+        ${isHybridType ? `
+          <div class="carte"><label>Carburant Hybride</label>
+            <select onchange="updateVehHybFuel(${veh.id}, this.value)">
+              <option value="sp95" ${veh.hybFuel==='sp95'?'selected':''}>SP95/E10</option>
+              <option value="sp98" ${veh.hybFuel==='sp98'?'selected':''}>SP98</option>
+              <option value="diesel" ${veh.hybFuel==='diesel'?'selected':''}>Diesel</option>
+              <option value="e85" ${veh.hybFuel==='e85'?'selected':''}>E85</option>
+              <option value="gpl" ${veh.hybFuel==='gpl'?'selected':''}>GPL</option>
+            </select>
+          </div>
+          <div class="carte"><label>Consommation</label>
+            <input type="number" value="${veh.consW}" step="1" oninput="updateVehCons(${veh.id}, this.value)" style="width:90px">
+            <span class="unit">L/Mois</span>
+          </div>
+          <div class="carte"><label>${veh.type === 'gpl' ? 'Consommation GPL' : 'Consommation Électrique'}</label>
+            <input type="number" value="${veh.consKwh}" step="1" oninput="updateVehConsKwh(${veh.id}, this.value)" style="width:90px">
+            <span class="unit">${veh.type === 'gpl' ? 'L/Mois' : 'kWh/Mois'}</span>
+          </div>
+        ` : `
+          <div class="carte"><label>Consommation</label>
+            <input type="number" value="${veh.type === 'electric' ? (veh.consKwh||0) : (veh.consW||0)}" 
+                   step="1" oninput="updateVehCons(${veh.id}, this.value)" style="width:90px">
+            <span class="unit">${veh.type === 'electric' ? 'kWh/Mois' : 'L/Mois'}</span>
+          </div>
+        `}
+      </div>
+    `;
+    container.appendChild(div);
+  });
+
+  majVisibiliteCarburant();
+  calc();
+}
+
+function updateVehName(id, newName){
+  const veh = vehicles.find(v => v.id === id);
+  if(veh && newName.trim() !== '') {
+    veh.name = newName.trim();
+    calc();
+  }
+}
+
+function updateVehType(id, newType){
+  const veh = vehicles.find(v => v.id === id);
+  if(veh){
+    veh.type = newType;
+    if(['gpl','hybrid_Essence','hybrid_Diesel'].includes(newType) && veh.consKwh === undefined) veh.consKwh = 0;
+    renderVeh();
+  }
+}
+
+function updateVehColor(id, newColor){
+  const veh = vehicles.find(v => v.id === id);
+  if(veh) veh.color = newColor;
+  calc();
+}
+
+function updateVehHybFuel(id, fuel){
+  const veh = vehicles.find(v => v.id === id);
+  if(veh) veh.hybFuel = fuel;
+  calc();
+}
+
+function updateVehCons(id, value){
+  const veh = vehicles.find(v => v.id === id);
+  if(veh){
+    if(veh.type === 'electric') veh.consKwh = parseFloat(value)||0;
+    else veh.consW = parseFloat(value)||0;
+    calc();
+  }
+}
+
+function updateVehConsKwh(id, value){
+  const veh = vehicles.find(v => v.id === id);
+  if(veh) veh.consKwh = parseFloat(value)||0;
+  calc();
+}
+
+function addVeh(){
+  vehicles.push({ 
+    id:nextVid++, 
+    name:'Voiture '+nextVid, 
+    type:'diesel', 
+    consW:90, 
+    consKwh:0, 
+    hybFuel:'sp95', 
+    color:'#4299E1'
+  });
+  renderVeh();
+}
+
+function rmVeh(id){
+  vehicles = vehicles.filter(v => v.id !== id);
+  renderVeh();
+  majVisibiliteTout();
+}
+
+// ================== SALAIRES ==================
+let salaries = [{id:1, amount:1443}];
+let nextSid = 2;
+
+function renderSal(){
+  const container = document.getElementById('sal-list');
+  container.innerHTML = '';
+  salaries.forEach(sal => {
+    const div = document.createElement('div');
+    div.className = 'carte';
+    div.innerHTML = `
+      <label>Salaire ${sal.id}</label>
+      <input type="number" value="${sal.amount}" step="10" oninput="updateSal(${sal.id}, this.value)">
+      <span class="unit">€</span>
+      <button class="btn" style="margin-left:8px;padding:6px 10px;font-size:12px;" onclick="rmSal(${sal.id})">×</button>
+    `;
+    container.appendChild(div);
+  });
+  updSalTotal();
+}
+
+function updateSal(id, value){
+  const sal = salaries.find(s => s.id === id);
+  if(sal){ 
+    sal.amount = parseFloat(value)||0; 
+    updSalTotal(); 
+    calc(); 
+  }
+}
+
+function addSal(){
+  salaries.push({ id:nextSid++, amount:0 });
+  renderSal();
+  calc();
+}
+
+function rmSal(id){
+  salaries = salaries.filter(s=>s.id!==id);
+  renderSal();
+  calc();
+}
+
+function updSalTotal(){
+  const t = salaries.reduce((a,s)=>a+s.amount,0);
+  document.getElementById('sal-total').textContent = `Total foyer : ${fmtE(t)} / mois`;
+}
+
+function fmtE(montant){
+  return new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR', minimumFractionDigits:0}).format(Math.round(montant));
+}
+
+// ================== CALCUL & TABLEAU ==================
+function calc(){
+  const prices = {
+    sp98: parseFloat(document.getElementById('p_sp98')?.value) || 2.07,
+    sp95: parseFloat(document.getElementById('p_sp95')?.value) || 1.99,
+    diesel: parseFloat(document.getElementById('p_diesel')?.value) || 2.19,
+    e85: parseFloat(document.getElementById('p_e85')?.value) || 0.81,
+    gpl: parseFloat(document.getElementById('p_gpl')?.value) || 0.98,
+    electric: parseFloat(document.getElementById('p_elec')?.value) || 0.2016
+  };
+
+  const totalSal = salaries.reduce((a,s)=>a + (parseFloat(s.amount)||0), 0);
+
+  const fixedCharges = 
+    (parseFloat(document.getElementById('c_Loyer').value)||550) +
+    (parseFloat(document.getElementById('c_nourriture').value)||301) +
+    (parseFloat(document.getElementById('c_charge').value)||120) +
+    (parseFloat(document.getElementById('c_internet').value)||120) +
+    (parseFloat(document.getElementById('c_assurance').value)||60) +
+    (parseFloat(document.getElementById('c_autre').value)||80);
+
+  // Carburant actuel
+  let curFuel = 0;
+  vehicles.forEach(veh => {
+    let cout = 0;
+    if(veh.type === 'electric'){
+      cout = prices.electric * (veh.consKwh || 0);
+    } else if(['gpl','hybrid_Essence','hybrid_Diesel'].includes(veh.type)){
+      const fuelPrice = prices[veh.hybFuel || 'sp95'] || prices.sp95;
+      cout = (fuelPrice * (veh.consW || 0)) + (prices.electric * (veh.consKwh || 0));
+    } else {
+      cout = (prices[veh.type] || prices.diesel) * (veh.consW || 0);
+    }
+    curFuel += cout;
+  });
+
+  const resteActuel = totalSal - fixedCharges - curFuel;
+
+  // Mise à jour fiches foyer
+  document.getElementById('carteFoyer').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:12px;">
+      <div style="background:var(--section);padding:16px;border-radius:10px;border:1px solid var(--border);">
+        <div style="font-size:14px;color:var(--text2);">Revenus totaux</div>
+        <div style="font-size:22px;font-weight:700;margin:8px 0;">${fmtE(totalSal)}</div>
+      </div>
+      <div style="background:var(--section);padding:16px;border-radius:10px;border:1px solid var(--border);">
+        <div style="font-size:14px;color:var(--text2);">Charges fixes + alimentation</div>
+        <div style="font-size:22px;font-weight:700;margin:8px 0;">${fmtE(fixedCharges)}</div>
+      </div>
+      <div style="background:var(--section);padding:16px;border-radius:10px;border:1px solid var(--border);">
+        <div style="font-size:14px;color:var(--text2);">Carburant actuel</div>
+        <div style="font-size:22px;font-weight:700;margin:8px 0;">${fmtE(curFuel)}</div>
+      </div>
+      <div style="background:var(--section);padding:16px;border-radius:10px;border:1px solid var(--border);border-color:${resteActuel<0?'var(--red)':''}">
+        <div style="font-size:14px;color:var(--text2);">Reste mensuel (actuel)</div>
+        <div style="font-size:24px;font-weight:700;margin:8px 0;color:${resteActuel<0?'var(--red)':'var(--green)'}">${fmtE(resteActuel)}</div>
+      </div>
+    </div>
+  `;
+
+  // ================== TABLEAU ==================
+  const table = document.getElementById('montableau');
+  
+  let headerHTML = `
+    <thead>
+      <tr>
+        <th style="text-align:left;">VARIATION</th>
+        <th>VS ACTUEL</th>
+        <th>PRIX CARBURANTS (€/L)</th>
+  `;
+
+  vehicles.forEach((veh) => {
+    headerHTML += `<th style="background:${veh.color}; color:#000; font-weight:600;">${veh.name}</th>`;
+  });
+
+  headerHTML += `
+        <th>TOTAL CARBURANT / MOIS</th>
+        <th>% REVENU</th>
+        <th>TOTAL CHARGES</th>
+        <th>RESTE / MOIS</th>
+        <th>VIABILITÉ</th>
+      </tr>
+    </thead>
+    <tbody>
+  `;
+
+  let bodyHTML = '';
+
+  const minVar = parseFloat(document.getElementById('min').value) || -50;
+  const maxVar = parseFloat(document.getElementById('max').value) || 50;
+  const stepVar = parseFloat(document.getElementById('step').value) || 10;
+
+  for (let variation = minVar; variation <= maxVar; variation += stepVar) {
+    const ratio = 1 + (variation / 100);
+    
+    const pSP98 = prices.sp98 * ratio;
+    const pSP95 = prices.sp95 * ratio;
+    const pDiesel = prices.diesel * ratio;
+    const pE85 = prices.e85 * ratio;
+    const pGPL = prices.gpl * ratio;
+    const pElec = prices.electric * ratio;
+
+    // Prix carburants formaté (uniquement ceux utilisés)
+    let fuelPrices = [];
+    const usedFuels = new Set();
+
+    vehicles.forEach(veh => {
+      if (veh.type === 'electric') return;
+
+      let key = veh.type;
+      let name = veh.type.toUpperCase();
+
+      if (['gpl','hybrid_Essence','hybrid_Diesel'].includes(veh.type)) {
+        key = veh.hybFuel || 'sp95';
+        name = key.toUpperCase();
+      }
+
+      if (!usedFuels.has(key)) {
+        usedFuels.add(key);
+        const price = (prices[key] * ratio).toFixed(2);
+        fuelPrices.push(`${name} : ${price}`);
+      }
+    });
+
+    let totalCarburant = 0;
+    let vehCostsHTML = '';
+
+    vehicles.forEach(veh => {
+      let cout = 0;
+      if(veh.type === 'electric'){
+        cout = pElec * (veh.consKwh || 0);
+      } else if(['gpl','hybrid_Essence','hybrid_Diesel'].includes(veh.type)){
+        const fuelPrice = (prices[veh.hybFuel || 'sp95'] || prices.sp95) * ratio;
+        cout = fuelPrice * (veh.consW || 0) + pElec * (veh.consKwh || 0);
+      } else {
+        cout = (prices[veh.type] || prices.diesel) * ratio * (veh.consW || 0);
+      }
+      totalCarburant += cout;
+      vehCostsHTML += `<td style="background:${veh.color};color:#000;font-weight:600;">${Math.round(cout)} €</td>`;
+    });
+
+    const pctRevenu = totalSal > 0 ? Math.round((totalCarburant / totalSal) * 100) : 0;
+    const totalCharges = fixedCharges + totalCarburant;
+    const resteMensuel = totalSal - totalCharges;
+
+    const v = viabilite(resteMensuel);
+
+    bodyHTML += `
+      <tr>
+        <td class="variation" style="color:${variation >= 0 ? 'var(--green)' : 'var(--red)'};">${variation >= 0 ? '+' : ''}${variation} %</td>
+        <td class="vs-actuel">${variation === 0 ? '+ référence' : variation + ' %'}</td>
+        <td class="prix-carburants">${fuelPrices.join(' | ')}</td>
+        ${vehCostsHTML}
+        <td style="font-weight:700;">${Math.round(totalCarburant)} €</td>
+        <td>${pctRevenu} %</td>
+        <td>${Math.round(totalCharges)} €</td>
+        <td class="rest-mensuel" style="color:${resteMensuel < 0 ? 'var(--red)' : 'var(--green)'};">${fmtE(resteMensuel)}</td>
+        <td class="${v.c}" style="font-weight:600;">${v.icon} ${v.t}</td>
+      </tr>
+    `;
+  }
+
+  table.innerHTML = headerHTML + bodyHTML + `</tbody>`;
+}
+
+function viabilite(rest){
+  if(rest < 0)   return {c:'bg-bad',  icon:'⚠️', t:'Déficit mensuel'};
+  if(rest < 50)  return {c:'bg-bad',  icon:'🔴', t:'Critique'};
+  if(rest < 150) return {c:'bg-warn', icon:'🟠', t:'Très tendu'};
+  if(rest < 300) return {c:'bg-warn', icon:'🟡', t:'Difficile'};
+  return {c:'bg-ok', icon:'🟢', t:'Viable'};
+}
+
+/** ================== UTILITAIRES ================== */
+function togglePanel(el){
+  const content = el.nextElementSibling;
+  if(content) content.style.display = content.style.display === 'none' ? 'block' : 'none';
+}
+
+function toggleDark(){
+  document.body.classList.toggle("light");
+}
+
+/**
+ * carburantGouv(codePostal)
+ * Récupère toutes les stations d'un code postal avec tous les types de carburants disponibles
+ * 
+ * @param {string} codePostal - Code postal français (ex: "75001", "69001", "13001")
+ * @returns {Promise<Array>} Tableau d'objets stations avec tous les prix carburants
+ */
+async function carburantGouv(codePostal) {
+  const baseUrl = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records";
+
+  // Paramètres de requête
+  const params = new URLSearchParams({
+    where: `cp="${codePostal}"`,                    // Filtre sur le code postal
+    order_by: "ville ASC, adresse ASC",            // Tri par ville puis adresse (plus lisible)
+    limit: "100",                                  // Augmenté pour couvrir la plupart des codes postaux
+    select: `id,adresse,ville,cp,pop,geom,
+             gazole_prix,gazole_maj,
+             e10_prix,e10_maj,
+             sp95_prix,sp95_maj,
+             sp98_prix,sp98_maj,
+             e85_prix,e85_maj,
+             gplc_prix,gplc_maj,
+             horaires_automate_24_24,
+             carburants_disponibles,carburants_indisponibles`,
+    timezone: "Europe/Paris"
+  });
+
+  const url = `${baseUrl}?${params.toString()}`;
+
+  try {
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error(`Erreur HTTP ${response.status} - Vérifiez le code postal`);
+    }
+
+    const data = await response.json();
+    const stations = data.results || [];
+
+    // Mise en forme propre des résultats
+    return stations.map(station => ({
+      id: station.id,
+      adresse: station.adresse?.trim(),
+      ville: station.ville,
+      cp: station.cp,
+      automate_24_24: station.horaires_automate_24_24 === "Oui" || station.horaires_automate_24_24 === "1",
+
+      // Prix des carburants (null si non disponible ou en rupture)
+      gazole: station.gazole_prix ? parseFloat(station.gazole_prix).toFixed(3) + " €" : null,
+      e10:    station.e10_prix    ? parseFloat(station.e10_prix).toFixed(3) + " €"    : null,
+      sp95:   station.sp95_prix   ? parseFloat(station.sp95_prix).toFixed(3) + " €"   : null,
+      sp98:   station.sp98_prix   ? parseFloat(station.sp98_prix).toFixed(3) + " €"   : null,
+      e85:    station.e85_prix    ? parseFloat(station.e85_prix).toFixed(3) + " €"    : null,
+      gplc:   station.gplc_prix   ? parseFloat(station.gplc_prix).toFixed(3) + " €"   : null,
+
+      // Dates de dernière mise à jour
+      gazole_maj: station.gazole_maj ? new Date(station.gazole_maj).toLocaleString('fr-FR') : null,
+      e10_maj:    station.e10_maj    ? new Date(station.e10_maj).toLocaleString('fr-FR')    : null,
+      sp95_maj:   station.sp95_maj   ? new Date(station.sp95_maj).toLocaleString('fr-FR')   : null,
+      sp98_maj:   station.sp98_maj   ? new Date(station.sp98_maj).toLocaleString('fr-FR')   : null,
+      e85_maj:    station.e85_maj    ? new Date(station.e85_maj).toLocaleString('fr-FR')    : null,
+      gplc_maj:   station.gplc_maj   ? new Date(station.gplc_maj).toLocaleString('fr-FR')   : null,
+
+      // Coordonnées géographiques
+      latitude: station.geom?.lat || null,
+      longitude: station.geom?.lon || null,
+
+      // Listes de disponibilités
+      disponibles: station.carburants_disponibles || [],
+      indisponibles: station.carburants_indisponibles || []
+    }));
+	calc();
+
+  } catch (error) {
+    console.error(`Erreur carburantGouv(${codePostal}) :`, error);
+    throw error;
+  }
+}
+
+// function carburantGouv(code){ if(code && code.length === 5) calc(); }
+function electriciteGouv(){ calc(); }
+function rechargeGouv(code){ if(code && code.length === 5) {} }
+function actualiserPrix(){
+  carburantGouv(document.getElementById("cp").value);
+  electriciteGouv();
+}
+
+// ================== INITIALISATION ==================
+majVisibiliteTout();
+renderSal();
+renderVeh();
+calc();
+
+// Actualisation automatique
+document.addEventListener('input', (e) => { if(e.target.matches('input, select')) calc(); });
+document.addEventListener('change', (e) => { if(e.target.matches('select')) calc(); });
+
+</script>
+</body>
+</html>
